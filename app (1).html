@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>WASI SOCIAL</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#2563eb">
+<style>
+:root{--bg:#f2f2fc;--card:#fff;--fg:#17163a;--muted:#66668a;--line:#e2e1f3;--blue:#2563eb;--purple:#7c3aed;--grad:linear-gradient(135deg,#2563eb,#7c3aed)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0e22;--card:#1a1935;--fg:#eeedff;--muted:#a5a3c8;--line:#302e57;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f0e22;--card:#1a1935;--fg:#eeedff;--muted:#a5a3c8;--line:#302e57;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--grad);color:#fff;padding:14px 16px;font-size:20px;font-weight:800;letter-spacing:.06em;text-align:center}
+main{max-width:520px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 96px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.av{width:42px;height:42px;border-radius:50%;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.av.big{width:84px;height:84px;font-size:32px;margin:0 auto}
+small{color:var(--muted);display:block}
+p{margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+img{display:block;width:100%;border-radius:12px;margin:10px 0}
+button,input,textarea,.file{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 14px;min-height:42px}
+input,textarea{width:100%;min-width:0}textarea{resize:vertical}
+button,.file{cursor:pointer}
+.primary{background:var(--grad);color:#fff;border:0;font-weight:700}
+.on{color:var(--purple);border-color:var(--purple);font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));z-index:6}
+nav button{border:0;background:none;padding:6px 0;font-size:12px;color:var(--muted);position:relative}
+nav button span{display:block;font-size:20px;line-height:1.3}
+nav .on{color:var(--purple)}
+.badge{position:absolute;top:2px;left:56%;background:#e11d48;color:#fff;border-radius:9px;font-size:11px;padding:0 5px;font-style:normal}
+h2{font-size:17px;margin:4px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<header>WASI SOCIAL</header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<script>
+const KEY='wasi-social-v1';
+const people={me:'Wasi',a:'Demo Ayesha',b:'Demo Rafi',c:'Demo Nila',d:'Demo Tanvir'};
+const fresh=()=>({bio:'Building WASI SOCIAL.',friends:['a','b'],read:false,
+posts:[{id:2,by:'a',text:'Welcome to WASI SOCIAL! This is a sample post.',likes:12,liked:false,comments:[{by:'b',text:'Looks great!'}]},
+{id:1,by:'b',text:'Enjoying a quiet morning with a cup of tea.',likes:5,liked:false,comments:[]}],
+notes:['Demo Ayesha liked your profile.','Demo Rafi is now your friend.']});
+let s=fresh(),view='home',photo='',q='',open={};
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.posts)s=x}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){alertBox('Storage is full or blocked. This change may not be saved.')}}
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const av=(k,big)=>`<div class="av ${big?'big':''}">${esc(people[k].replace('Demo ','')[0])}</div>`;
+function alertBox(t){const d=document.createElement('div');d.className='card';d.textContent=t;$('main').prepend(d)}
+function postHTML(p){return `<article class="card">
+<div class="row">${av(p.by)}<div class="grow"><b>${esc(people[p.by])}</b></div>${p.by==='me'?`<button data-a="del" data-id="${p.id}">Delete</button>`:''}</div>
+${p.text?`<p>${esc(p.text)}</p>`:''}${p.img?`<img src="${esc(p.img)}" alt="Post photo">`:''}
+<div class="row"><button class="grow ${p.liked?'on':''}" data-a="like" data-id="${p.id}">♥ Like · ${p.likes}</button><button class="grow" data-a="open" data-id="${p.id}">💬 Comment · ${p.comments.length}</button></div>
+${open[p.id]?p.comments.map(c=>`<p><b>${esc(people[c.by])}:</b> ${esc(c.text)}</p>`).join('')+`<form class="row" data-id="${p.id}" style="margin-top:10px"><input name="c" placeholder="Write a comment" required maxlength="300" aria-label="Comment"><button class="primary">Send</button></form>`:''}
+</article>`}
+function personHTML(k){const f=s.friends.includes(k);return `<div class="card row">${av(k)}<div class="grow"><b>${esc(people[k])}</b><small>${f?'Friend':'Suggested'}</small></div><button class="${f?'':'primary'}" data-a="friend" data-id="${k}">${f?'Remove':'Add friend'}</button></div>`}
+const others=()=>Object.keys(people).filter(k=>k!=='me');
+const results=()=>others().filter(k=>people[k].toLowerCase().includes(q.toLowerCase())).map(personHTML).join('')||'<div class="card">No users found.</div>';
+const views={
+home:()=>`<form class="card" id="new"><textarea id="text" rows="3" maxlength="1000" placeholder="What's on your mind?" aria-label="Post text"></textarea>
+<img id="prev" alt="Selected photo" ${photo?`src="${photo}"`:'hidden'}>
+<div class="row" style="margin-top:8px"><label class="file grow">📷 Add photo<input id="file" type="file" accept="image/*" hidden></label><button class="primary">Post</button></div></form>`+(s.posts.map(postHTML).join('')||'<div class="card">No posts yet.</div>'),
+search:()=>`<input id="q" type="search" placeholder="Search users" aria-label="Search users" value="${esc(q)}"><div id="res" style="display:flex;flex-direction:column;gap:12px">${results()}</div>`,
+friends:()=>'<h2>Your friends</h2>'+(s.friends.map(personHTML).join('')||'<div class="card">No friends yet.</div>')+'<h2>Suggestions</h2>'+others().filter(k=>!s.friends.includes(k)).map(personHTML).join(''),
+alerts:()=>'<h2>Notifications</h2>'+(s.notes.map(n=>`<div class="card">${esc(n)}</div>`).join('')),
+profile:()=>{const mine=s.posts.filter(p=>p.by==='me');return `<div class="card" style="text-align:center">${av('me',1)}<h2>${people.me}</h2>
+<div class="stats"><div><b>${mine.length}</b><small>Posts</small></div><div><b>${s.friends.length}</b><small>Friends</small></div><div><b>${mine.reduce((n,p)=>n+p.likes,0)}</b><small>Likes</small></div></div></div>
+<form class="card" id="bio"><input id="biotext" value="${esc(s.bio)}" maxlength="150" aria-label="Bio"><button class="primary" style="margin-top:8px;width:100%">Save bio</button></form>`+mine.map(postHTML).join('')}};
+function render(){
+if(!s.name){$('nav').innerHTML='';$('main').innerHTML='<form class="card" id="who"><h2>আপনার নাম লিখুন</h2><input id="myname" required maxlength="30" aria-label="আপনার নাম"><button class="primary" style="margin-top:8px;width:100%">শুরু করুন</button></form>';return}
+people.me=s.name;
+$('main').innerHTML=views[view]();
+$('nav').innerHTML=[['home','🏠','Home'],['search','🔍','Search'],['friends','👥','Friends'],['alerts','🔔','Alerts'],['profile','👤','Profile']].map(([k,i,n])=>`<button class="${view===k?'on':''}" data-a="go" data-id="${k}"><span>${i}</span>${n}${k==='alerts'&&!s.read&&s.notes.length?`<i class="badge">${s.notes.length}</i>`:''}</button>`).join('')}
+function redraw(){const t=$('text'),v=t&&t.value;render();if(v&&$('text'))$('text').value=v}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,id}=b.dataset,p=s.posts.find(p=>p.id==id);
+if(a==='go'){view=id;if(id==='alerts'){s.read=true;save()}render();scrollTo(0,0);return}
+if(a==='like'){p.liked=!p.liked;p.likes+=p.liked?1:-1}
+if(a==='open'){open[id]=!open[id]}
+if(a==='del'){if(b.textContent!=='Confirm?'){b.textContent='Confirm?';return}s.posts=s.posts.filter(x=>x!==p)}
+if(a==='friend'){if(s.friends.includes(id))s.friends=s.friends.filter(x=>x!==id);else{s.friends.push(id);s.notes.unshift(people[id]+' is now your friend.');s.read=false}}
+save();redraw()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+if(f.id==='who'){const n=$('myname').value.trim();if(n){s.name=n;save();render()}return}
+if(f.id==='new'){const text=$('text').value.trim();if(!text&&!photo)return;s.posts.unshift({id:Date.now(),by:'me',text,img:photo,likes:0,liked:false,comments:[]});photo='';$('text').value=''}
+else if(f.id==='bio'){s.bio=$('biotext').value.trim()}
+else{const t=f.c.value.trim();if(!t)return;s.posts.find(p=>p.id==f.dataset.id).comments.push({by:'me',text:t})}
+save();redraw();if(f.id==='bio')alertBox('Bio saved.')});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('res').innerHTML=results()}});
+document.addEventListener('change',e=>{if(e.target.id!=='file'||!e.target.files[0])return;
+const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.75);if($('prev')){$('prev').src=photo;$('prev').hidden=false}};i.onerror=()=>alertBox('This photo could not be opened.');i.src=r.result};r.readAsDataURL(e.target.files[0])});
+render();
+</script>
+</body>
+</html>
